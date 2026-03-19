@@ -19,3 +19,11 @@ Open `http://localhost:8000`.
   - `OPD_PDF_UI_MAX_FILE_MB` (default 100)
   - `OPD_PDF_UI_MAX_FILES` (default 25)
 
+## Acknowledgements
+
+This project uses:
+
+- **OpenDataLoader PDF** (`opendataloader-pdf`) — Copyright 2025-2026 Hancom, Inc., licensed under **Apache-2.0**.
+  - Upstream project: `https://github.com/opendataloader-project/opendataloader-pdf`
+  - Third-party notices/licenses are maintained upstream (see their `THIRD_PARTY/` and `NOTICE`).
+
