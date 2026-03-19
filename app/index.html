@@ -8,16 +8,17 @@
       body {
         font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
         margin: 24px;
-        background: #f7f7f8;
+        background: radial-gradient(1200px 800px at 20% 10%, #eef2ff 0%, #f7f7f8 45%, #f8fafc 100%);
         color: #111;
       }
       .card {
         max-width: 720px;
-        background: #fff;
-        border: 1px solid #e6e6e6;
+        background: rgba(255, 255, 255, 0.82);
+        border: 1px solid rgba(15, 23, 42, 0.08);
         border-radius: 12px;
         padding: 18px;
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+        box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+        backdrop-filter: blur(10px);
       }
       h1 {
         margin: 0 0 10px 0;
@@ -56,6 +57,12 @@
         padding: 10px 14px;
         border-radius: 10px;
         cursor: pointer;
+        transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
+        box-shadow: 0 8px 18px rgba(17, 24, 39, 0.18);
+      }
+      button:hover:not(:disabled) {
+        transform: translateY(-1px);
+        box-shadow: 0 10px 22px rgba(17, 24, 39, 0.22);
       }
       button:disabled {
         opacity: 0.6;
@@ -74,13 +81,41 @@
       }
       .dropzone {
         border: 1px dashed #cbd5e1;
-        background: #f8fafc;
+        background: linear-gradient(135deg, rgba(248, 250, 252, 0.7), rgba(255, 255, 255, 0.85));
         border-radius: 12px;
         padding: 14px;
+        position: relative;
+        overflow: hidden;
       }
       .dropzone.dragover {
         border-color: #111827;
-        background: #eef2ff;
+        background: linear-gradient(135deg, rgba(238, 242, 255, 0.85), rgba(255, 255, 255, 0.85));
+      }
+      .dropzone::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          110deg,
+          rgba(255, 255, 255, 0) 0%,
+          rgba(255, 255, 255, 0.55) 45%,
+          rgba(255, 255, 255, 0) 70%
+        );
+        transform: translateX(-120%);
+        animation: shimmer 2.2s ease-in-out infinite;
+        pointer-events: none;
+        opacity: 0.6;
+      }
+      @keyframes shimmer {
+        0% {
+          transform: translateX(-120%);
+        }
+        60% {
+          transform: translateX(120%);
+        }
+        100% {
+          transform: translateX(120%);
+        }
       }
       .files {
         margin-top: 8px;
@@ -89,6 +124,62 @@
       }
       .files ul {
         margin: 6px 0 0 18px;
+      }
+      .progress-wrap {
+        margin-top: 12px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        background: rgba(255, 255, 255, 0.7);
+        display: none;
+      }
+      .progress-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 8px;
+        font-size: 13px;
+        color: #111827;
+      }
+      .progress-bar {
+        height: 10px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.08);
+        overflow: hidden;
+        position: relative;
+      }
+      .progress-fill {
+        height: 100%;
+        width: 0%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #4f46e5, #06b6d4);
+        box-shadow: 0 8px 18px rgba(79, 70, 229, 0.25);
+        transition: width 180ms ease;
+      }
+      .progress-fill.indeterminate {
+        width: 40%;
+        position: absolute;
+        left: -40%;
+        animation: indeterminate 1.2s ease-in-out infinite;
+        transition: none;
+      }
+      @keyframes indeterminate {
+        0% {
+          left: -40%;
+        }
+        100% {
+          left: 110%;
+        }
+      }
+      .pill {
+        font-size: 12px;
+        padding: 4px 8px;
+        border-radius: 999px;
+        border: 1px solid rgba(15, 23, 42, 0.1);
+        background: rgba(248, 250, 252, 0.9);
+        color: #0f172a;
+        white-space: nowrap;
       }
     </style>
   </head>
@@ -152,6 +243,15 @@
 
       <div class="actions">
         <button id="submitBtn" type="button">Upload & Clean</button>
+        <div id="progressWrap" class="progress-wrap" aria-live="polite">
+          <div class="progress-top">
+            <div id="progressLabel">Ready</div>
+            <div id="progressPill" class="pill">0%</div>
+          </div>
+          <div class="progress-bar">
+            <div id="progressFill" class="progress-fill"></div>
+          </div>
+        </div>
         <div id="status" class="status"></div>
       </div>
     </div>
@@ -164,9 +264,43 @@
       const filesEl = document.getElementById("files");
       const hybridEl = document.getElementById("hybrid");
       const hybridModeEl = document.getElementById("hybridMode");
+      const progressWrap = document.getElementById("progressWrap");
+      const progressFill = document.getElementById("progressFill");
+      const progressLabel = document.getElementById("progressLabel");
+      const progressPill = document.getElementById("progressPill");
 
       function setStatus(msg) {
         statusEl.textContent = msg;
+      }
+
+      function showProgress(show) {
+        progressWrap.style.display = show ? "block" : "none";
+      }
+
+      function setProgressMode(mode) {
+        // mode: "idle" | "upload" | "processing"
+        progressFill.classList.remove("indeterminate");
+        if (mode === "idle") {
+          progressLabel.textContent = "Ready";
+          progressPill.textContent = "0%";
+          progressFill.style.width = "0%";
+          showProgress(false);
+        } else if (mode === "upload") {
+          progressLabel.textContent = "Uploading…";
+          showProgress(true);
+        } else if (mode === "processing") {
+          progressLabel.textContent = "Cleaning…";
+          progressPill.textContent = "working";
+          progressFill.style.width = "0%";
+          progressFill.classList.add("indeterminate");
+          showProgress(true);
+        }
+      }
+
+      function setUploadProgress(pct) {
+        const clamped = Math.max(0, Math.min(100, pct));
+        progressPill.textContent = `${clamped.toFixed(0)}%`;
+        progressFill.style.width = `${clamped}%`;
       }
 
       function formatBytes(bytes) {
@@ -237,7 +371,9 @@
         }
 
         submitBtn.disabled = true;
-        setStatus("Processing... this may take a bit.");
+        setStatus("");
+        setProgressMode("upload");
+        setUploadProgress(0);
 
         const form = new FormData();
         for (const f of files) form.append("files", f, f.name);
@@ -249,20 +385,52 @@
         form.append("include_header_footer", document.getElementById("includeHeaderFooter").checked ? "true" : "false");
 
         try {
-          const res = await fetch("/api/clean", { method: "POST", body: form });
-          if (!res.ok) {
-            const ct = (res.headers.get("content-type") || "").toLowerCase();
-            if (ct.includes("application/json")) {
-              const j = await res.json();
-              const msg = j && (j.detail || j.error) ? (j.detail || j.error) : JSON.stringify(j);
-              throw new Error(msg || "Request failed");
-            } else {
-              const text = await res.text();
-              throw new Error(text || "Request failed");
-            }
-          }
+          const blob = await new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open("POST", "/api/clean", true);
+            xhr.responseType = "blob";
 
-          const blob = await res.blob();
+            xhr.upload.onprogress = (evt) => {
+              if (evt.lengthComputable) {
+                setUploadProgress((evt.loaded / evt.total) * 100);
+              }
+            };
+
+            xhr.onload = async () => {
+              if (xhr.status >= 200 && xhr.status < 300) {
+                resolve(xhr.response);
+                return;
+              }
+
+              try {
+                const ct = (xhr.getResponseHeader("content-type") || "").toLowerCase();
+                if (ct.includes("application/json")) {
+                  const text = await xhr.response.text();
+                  const j = JSON.parse(text);
+                  const msg = j && (j.detail || j.error) ? (j.detail || j.error) : text;
+                  reject(new Error(msg || "Request failed"));
+                } else {
+                  const text = await xhr.response.text();
+                  reject(new Error(text || `Request failed (${xhr.status})`));
+                }
+              } catch (e) {
+                reject(new Error(`Request failed (${xhr.status})`));
+              }
+            };
+
+            xhr.onerror = () => reject(new Error("Network error"));
+
+            xhr.onloadstart = () => {
+              setUploadProgress(0);
+            };
+            xhr.onloadend = () => {
+              // Upload finished; conversion may still be running.
+              setProgressMode("processing");
+            };
+
+            xhr.send(form);
+          });
+
           const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
           a.href = url;
@@ -272,8 +440,9 @@
           a.remove();
           URL.revokeObjectURL(url);
           setStatus("Done. Download started.");
+          setProgressMode("idle");
         } catch (e) {
-          setStatus("");
+          setProgressMode("idle");
           alert(String(e && e.message ? e.message : e));
         } finally {
           submitBtn.disabled = false;
