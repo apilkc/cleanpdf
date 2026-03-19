@@ -1,2 +1,7 @@
-opendataloader-pdf[hybrid]
+fastapi
+python-multipart
+uvicorn
+
+# Local-mode conversion (Java-based). Much lighter than hybrid/docling for online deploys.
+opendataloader-pdf
 

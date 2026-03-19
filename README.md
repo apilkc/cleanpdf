@@ -11,6 +11,16 @@ python app/server.py --port 8000
 
 Open `http://localhost:8000`.
 
+## Deploy online (public link)
+
+### Render (recommended)
+
+1. Push this repo to GitHub (you already did).
+2. Go to Render → **New** → **Blueprint** → select this repo.
+3. Render will read `render.yaml` and deploy the web service.
+
+After deploy completes, Render gives you a public URL anyone can open.
+
 ## Notes
 
 - Multiple PDFs are supported in one upload (batch conversion).
