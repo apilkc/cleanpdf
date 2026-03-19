@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PDF Clean (AI-ready)</title>
+    <style>
+      body {
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+        margin: 24px;
+        background: #f7f7f8;
+        color: #111;
+      }
+      .card {
+        max-width: 720px;
+        background: #fff;
+        border: 1px solid #e6e6e6;
+        border-radius: 12px;
+        padding: 18px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      }
+      h1 {
+        margin: 0 0 10px 0;
+        font-size: 20px;
+      }
+      .row {
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin: 12px 0;
+        align-items: center;
+      }
+      .row-col {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      label {
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        user-select: none;
+      }
+      select,
+      button,
+      input[type="file"] {
+        font-size: 14px;
+      }
+      .actions {
+        margin-top: 14px;
+      }
+      button {
+        background: #111827;
+        color: #fff;
+        border: 0;
+        padding: 10px 14px;
+        border-radius: 10px;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+      .status {
+        margin-top: 12px;
+        color: #374151;
+        white-space: pre-wrap;
+      }
+      .hint {
+        color: #6b7280;
+        font-size: 13px;
+        line-height: 1.4;
+        margin-top: 4px;
+      }
+      .dropzone {
+        border: 1px dashed #cbd5e1;
+        background: #f8fafc;
+        border-radius: 12px;
+        padding: 14px;
+      }
+      .dropzone.dragover {
+        border-color: #111827;
+        background: #eef2ff;
+      }
+      .files {
+        margin-top: 8px;
+        font-size: 13px;
+        color: #374151;
+      }
+      .files ul {
+        margin: 6px 0 0 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>PDF Clean (AI-ready)</h1>
+      <div>Upload one or more PDFs. Download a ZIP containing cleaned output.</div>
+
+      <div class="row" style="margin-top: 16px;">
+        <div class="row-col" style="width: 100%;">
+          <div id="dropzone" class="dropzone">
+            <div><strong>Drop PDFs here</strong> or choose files.</div>
+            <div class="hint">Multiple PDFs are supported. They are processed in one batch for speed.</div>
+            <div style="margin-top: 10px;">
+              <input id="fileInput" type="file" multiple accept="application/pdf" />
+            </div>
+            <div id="files" class="files"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <label>
+          <input id="hybrid" type="checkbox" />
+          Use hybrid mode (best for scanned PDFs)
+        </label>
+
+        <label>
+          Hybrid triage:
+          <select id="hybridMode">
+            <option value="auto" selected>auto</option>
+            <option value="full">full</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="row">
+        <label>
+          Output format:
+          <select id="outputFormat">
+            <option value="markdown" selected>markdown (.md)</option>
+            <option value="text">text (.txt)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="row">
+        <label>
+          <input id="sanitize" type="checkbox" checked />
+          Sanitize sensitive data (emails/URLs/phones → placeholders)
+        </label>
+        <label>
+          <input id="keepLineBreaks" type="checkbox" />
+          Keep original line breaks
+        </label>
+        <label>
+          <input id="includeHeaderFooter" type="checkbox" />
+          Include headers/footers
+        </label>
+      </div>
+
+      <div class="actions">
+        <button id="submitBtn" type="button">Upload & Clean</button>
+        <div id="status" class="status"></div>
+      </div>
+    </div>
+
+    <script>
+      const fileInput = document.getElementById("fileInput");
+      const submitBtn = document.getElementById("submitBtn");
+      const statusEl = document.getElementById("status");
+      const dropzone = document.getElementById("dropzone");
+      const filesEl = document.getElementById("files");
+      const hybridEl = document.getElementById("hybrid");
+      const hybridModeEl = document.getElementById("hybridMode");
+
+      function setStatus(msg) {
+        statusEl.textContent = msg;
+      }
+
+      function formatBytes(bytes) {
+        const units = ["B", "KB", "MB", "GB"];
+        let v = bytes;
+        let i = 0;
+        while (v >= 1024 && i < units.length - 1) {
+          v /= 1024;
+          i++;
+        }
+        return `${v.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+      }
+
+      function renderFiles() {
+        const files = Array.from(fileInput.files || []);
+        if (files.length === 0) {
+          filesEl.textContent = "";
+          return;
+        }
+        const total = files.reduce((sum, f) => sum + (f.size || 0), 0);
+        const ul = document.createElement("ul");
+        for (const f of files) {
+          const li = document.createElement("li");
+          li.textContent = `${f.name} (${formatBytes(f.size || 0)})`;
+          ul.appendChild(li);
+        }
+        filesEl.innerHTML = "";
+        const summary = document.createElement("div");
+        summary.textContent = `${files.length} file(s), ${formatBytes(total)} total`;
+        filesEl.appendChild(summary);
+        filesEl.appendChild(ul);
+      }
+
+      function setHybridModeEnabled() {
+        const enabled = !!hybridEl.checked;
+        hybridModeEl.disabled = !enabled;
+        hybridModeEl.style.opacity = enabled ? "1" : "0.6";
+      }
+
+      fileInput.addEventListener("change", renderFiles);
+      hybridEl.addEventListener("change", setHybridModeEnabled);
+      setHybridModeEnabled();
+
+      function setFilesFromDrop(fileList) {
+        const dt = new DataTransfer();
+        for (const f of Array.from(fileList || [])) dt.items.add(f);
+        fileInput.files = dt.files;
+        renderFiles();
+      }
+
+      dropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+      dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+      dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+        const dropped = e.dataTransfer && e.dataTransfer.files ? e.dataTransfer.files : [];
+        if (dropped.length) setFilesFromDrop(dropped);
+      });
+
+      submitBtn.addEventListener("click", async () => {
+        const files = Array.from(fileInput.files || []);
+        if (files.length === 0) {
+          alert("Select at least one PDF.");
+          return;
+        }
+
+        submitBtn.disabled = true;
+        setStatus("Processing... this may take a bit.");
+
+        const form = new FormData();
+        for (const f of files) form.append("files", f, f.name);
+        form.append("hybrid", document.getElementById("hybrid").checked ? "true" : "false");
+        form.append("hybrid_mode", document.getElementById("hybridMode").value);
+        form.append("output_format", document.getElementById("outputFormat").value);
+        form.append("sanitize", document.getElementById("sanitize").checked ? "true" : "false");
+        form.append("keep_line_breaks", document.getElementById("keepLineBreaks").checked ? "true" : "false");
+        form.append("include_header_footer", document.getElementById("includeHeaderFooter").checked ? "true" : "false");
+
+        try {
+          const res = await fetch("/api/clean", { method: "POST", body: form });
+          if (!res.ok) {
+            const ct = (res.headers.get("content-type") || "").toLowerCase();
+            if (ct.includes("application/json")) {
+              const j = await res.json();
+              const msg = j && (j.detail || j.error) ? (j.detail || j.error) : JSON.stringify(j);
+              throw new Error(msg || "Request failed");
+            } else {
+              const text = await res.text();
+              throw new Error(text || "Request failed");
+            }
+          }
+
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "cleaned.zip";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          setStatus("Done. Download started.");
+        } catch (e) {
+          setStatus("");
+          alert(String(e && e.message ? e.message : e));
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
+
